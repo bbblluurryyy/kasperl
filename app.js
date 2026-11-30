@@ -246,3 +246,32 @@ $('loginForm').onsubmit=async e=>{
   if(!KEY)$('loginForm').hidden=false;
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
+
+// ====== Lichtreflexion nach Neigung des iPhones ======
+(()=>{
+  const el=$('sheen');let tx=0,ty=0,x=0,y=0,base=null,sensor=false,asked=false;
+  function onTilt(e){
+    if(e.gamma==null)return;sensor=true;
+    if(base===null)base=e.beta;                          // Haltung beim Start = Mitte
+    tx=Math.max(-1,Math.min(1,e.gamma/30));
+    ty=Math.max(-1,Math.min(1,(e.beta-base)/30));
+  }
+  function ask(){
+    if(asked)return;asked=true;
+    const D=window.DeviceOrientationEvent;
+    if(D&&typeof D.requestPermission==='function'){       // iPhone: braucht einmal Erlaubnis nach einem Tipp
+      D.requestPermission().then(r=>{if(r==='granted')addEventListener('deviceorientation',onTilt)}).catch(()=>{});
+    }else if(D)addEventListener('deviceorientation',onTilt);
+  }
+  // Erlaubnis beim ersten Tipp (z. B. auf "Tritratrallala!" oder Play) anfragen
+  document.addEventListener('click',ask,{once:true,capture:true});
+  function frame(t){
+    if(!sensor){tx=Math.sin(t/2600)*0.35;ty=Math.cos(t/3700)*0.2}   // ohne Sensor: leichtes Schaukeln
+    x+=(tx-x)*0.08;y+=(ty-y)*0.08;                                   // weich nachziehen
+    if(document.getElementById('player').classList.contains('active')){
+      el.style.setProperty('--rx',x.toFixed(3));el.style.setProperty('--ry',y.toFixed(3));
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
