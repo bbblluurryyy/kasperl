@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kasperl-App</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Kasperl">
+<meta name="theme-color" content="#E08BB4">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand+SC&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="wobble"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="2.2"/></filter>
+    <symbol id="i-cd" viewBox="0 0 48 48"><g filter="url(#wobble)" stroke="#222" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="24" cy="25" r="19" fill="#9fd19a"/>
+      <path d="M12 18 Q16 11 24 9" fill="none" stroke="#fff" stroke-width="2.6"/>
+      <path d="M33 37 Q38 33 40 27" fill="none" stroke="#fff" stroke-width="2.6"/>
+      <circle cx="24" cy="25" r="7" fill="#E08BB4"/><circle cx="24" cy="25" r="2.4" fill="#fff"/></g></symbol>
+    <symbol id="i-knoedel" viewBox="0 0 48 48"><g filter="url(#wobble)" stroke="#222" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <ellipse cx="24" cy="39" rx="20" ry="5.5" fill="#8d8d8d"/>
+      <path d="M9 38 C8 22 15 12 24 12 C33 12 40 22 39 38 Z" fill="#f4ead6"/>
+      <path d="M24 26 C19 21 15 25 19 29 L24 33 L29 29 C33 25 29 21 24 26 Z" fill="#3a2a2a" stroke-width="1.6"/>
+      <path d="M16 20 Q18 16 22 15" fill="none" stroke="#fff" stroke-width="2"/></g></symbol>
+    <symbol id="i-bell" viewBox="0 0 48 48"><g filter="url(#wobble)" stroke="#222" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M24 4 C23 7 25 8 24 11" fill="none" stroke="#49984B" stroke-width="3"/>
+      <path d="M11 35 C13 30 13 26 13 22 C13 15 18 11 24 11 C30 11 35 15 35 22 C35 26 35 30 37 35 Z" fill="#d9a441"/>
+      <path d="M9 35 H39" /><circle cx="24" cy="39.5" r="3.4" fill="#b47b22"/>
+      <path d="M18 18 Q19 15 22 14" fill="none" stroke="#fff3c4" stroke-width="2"/></g></symbol>
+    <symbol id="i-play" viewBox="0 0 48 48"><g filter="url(#wobble)" stroke="#222" stroke-width="2.6" stroke-linejoin="round">
+      <path d="M15 9 L39 24 L15 39 Z" fill="#fff"/></g></symbol>
+    <symbol id="i-pause" viewBox="0 0 48 48"><g filter="url(#wobble)" stroke="#222" stroke-width="2.6" stroke-linejoin="round" fill="#fff">
+      <rect x="12" y="10" width="9" height="28" rx="2"/><rect x="27" y="10" width="9" height="28" rx="2"/></g></symbol>
+    <symbol id="i-prev" viewBox="0 0 48 48"><g filter="url(#wobble)" stroke="#222" stroke-width="2.4" stroke-linejoin="round" fill="#2F6B31">
+      <path d="M38 12 L20 24 L38 36 Z"/><path d="M12 12 V36" stroke-width="4" stroke-linecap="round"/></g></symbol>
+    <symbol id="i-next" viewBox="0 0 48 48"><g filter="url(#wobble)" stroke="#222" stroke-width="2.4" stroke-linejoin="round" fill="#2F6B31">
+      <path d="M10 12 L28 24 L10 36 Z"/><path d="M36 12 V36" stroke-width="4" stroke-linecap="round"/></g></symbol>
+    <symbol id="i-back" viewBox="0 0 48 48"><g filter="url(#wobble)" stroke="#2F6B31" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M10 22 A16 16 0 1 1 14 36"/><path d="M4 17 L10 23 L16 17"/></g></symbol>
+    <symbol id="i-fwd" viewBox="0 0 48 48"><g filter="url(#wobble)" stroke="#2F6B31" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M38 22 A16 16 0 1 0 34 36"/><path d="M44 17 L38 23 L32 17"/></g></symbol>
+  </defs>
+</svg>
+
+<!-- Startscreen -->
+<section id="start" class="view active">
+  <h1 class="title"><span id="titleText">Linas und Luisels</span><br>Kasperl-App</h1>
+  <div class="face-frame" id="faceFrame">
+    <img id="faceImg" alt="Kasperl" hidden>
+    <div id="facePlaceholder" class="face-placeholder">🎭</div>
+  </div>
+  <form id="loginForm" class="login" hidden>
+    <input type="password" id="pw" placeholder="Zauberwort" autocomplete="current-password">
+    <button class="big-btn" type="submit">Aufmachen</button>
+    <div id="loginMsg" class="status"></div>
+  </form>
+  <button class="big-btn" id="enterBtn" hidden>Tritratrallala!</button>
+</section>
+
+<!-- Bibliothek -->
+<section id="library" class="view">
+  <header class="bar"><h2>Unsere CDs</h2></header>
+  <div id="albumGrid" class="album-grid"></div>
+  <div id="emptyLib" class="empty" hidden>
+    <p>Noch keine Folgen da.</p>
+  </div>
+</section>
+
+<!-- Album -->
+<section id="album" class="view">
+  <header class="bar"><button class="back" data-goto="library">‹</button><h2 id="albumTitle"></h2></header>
+  <div class="disc big"><img id="albumCover" alt=""></div>
+  <div class="center"><button class="small-btn" id="dlAlbum">⬇︎ Für unterwegs speichern</button><div id="dlStatus" class="status"></div></div>
+  <ol id="trackList" class="track-list"></ol>
+</section>
+
+<!-- Player -->
+<section id="player" class="view">
+  <header class="bar"><button class="back" id="playerBack">‹</button><h2>Jetzt läuft</h2></header>
+  <div class="disc player-disc"><img id="pCover" alt=""></div>
+  <div class="p-title" id="pTitle"></div>
+  <div class="p-album" id="pAlbum"></div>
+  <input type="range" id="seek" min="0" max="100" value="0" step="0.1">
+  <div class="times"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
+  <div class="controls">
+    <button id="prevBtn" aria-label="Vorige Folge"><svg class="ic"><use href="#i-prev"/></svg></button>
+    <button id="backBtn" class="skip" aria-label="13 Sekunden zurück"><svg class="ic"><use href="#i-back"/></svg><b>13</b></button>
+    <button id="playBtn" class="play" aria-label="Abspielen"><svg class="ic"><use href="#i-play"/></svg></button>
+    <button id="fwdBtn" class="skip" aria-label="37 Sekunden vor"><svg class="ic"><use href="#i-fwd"/></svg><b>37</b></button>
+    <button id="nextBtn" aria-label="Nächste Folge"><svg class="ic"><use href="#i-next"/></svg></button>
+  </div>
+</section>
+
+<!-- Widmung -->
+<section id="dedication" class="view">
+  <header class="bar"><h2>Für Lina</h2></header>
+  <div class="dedication-card"><p id="dedText"></p></div>
+</section>
+
+<!-- Einstellungen -->
+<section id="settings" class="view">
+  <header class="bar"><h2>Einstellungen</h2></header>
+  <div class="card">
+    <h3>Widmung</h3>
+    <textarea id="dedEdit" rows="6"></textarea>
+    <button class="big-btn" id="dedSave">Speichern</button>
+  </div>
+  <div class="card">
+    <h3>Speicher</h3>
+    <div id="storageInfo" class="status"></div>
+    <button class="small-btn" id="wipeBtn">Gespeicherte Folgen löschen</button>
+    <button class="small-btn danger" id="logoutBtn">Abmelden</button>
+  </div>
+</section>
+
+<!-- Mini-Player + Navigation -->
+<div id="mini" class="mini" hidden>
+  <img id="mCover" alt=""><div class="m-text"><div id="mTitle"></div></div>
+  <button id="mPlay" aria-label="Abspielen"><svg class="ic"><use href="#i-play"/></svg></button>
+</div>
+<nav id="tabs" class="tabs" hidden>
+  <button data-goto="library"><svg class="ic"><use href="#i-cd"/></svg><span>CDs</span></button>
+  <button data-goto="dedication"><svg class="ic"><use href="#i-knoedel"/></svg><span>Widmung</span></button>
+  <button data-goto="settings"><svg class="ic"><use href="#i-bell"/></svg><span>Einstellungen</span></button>
+</nav>
+
+<audio id="audio" preload="metadata"></audio>
+<script src="app.js"></script>
+</body>
+</html>

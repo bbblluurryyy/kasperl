@@ -1,0 +1,209 @@
+// ====== Anpassbar ======
+const NAMES = "Linas und Luisels";   // Schreibweise hier ändern
+const FALLBACK_DEDICATION = "Frohe Weihnachten! 🎄";
+
+// ====== Lokale Datenbank (Schlüssel + gespeicherte Folgen bleiben auf dem iPhone) ======
+let db;
+function openDB(){return new Promise((ok,err)=>{const r=indexedDB.open('kasperl-enc',1);
+  r.onupgradeneeded=()=>{const d=r.result;['audio','covers','settings'].forEach(n=>d.createObjectStore(n))};
+  r.onsuccess=()=>ok(r.result);r.onerror=()=>err(r.error);});}
+const store=(s,m='readonly')=>db.transaction(s,m).objectStore(s);
+const req=r=>new Promise((ok,err)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>err(r.error)});
+const get=(s,k)=>req(store(s).get(k));
+const put=(s,k,v)=>req(store(s,'readwrite').put(v,k));
+const keysOf=s=>req(store(s).getAllKeys());
+
+// ====== Krypto ======
+let KEY=null;
+async function deriveKey(pw,cfg){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  const salt=new Uint8Array(cfg.salt.match(/../g).map(h=>parseInt(h,16)));
+  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:cfg.iter},base,{name:'AES-GCM',length:256},false,['decrypt']);
+}
+async function decrypt(buf,key=KEY){const u=new Uint8Array(buf);return crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},key,u.slice(12))}
+async function fetchDec(name,onProgress){
+  const r=await fetch('data/'+name+'.bin',{cache:name==='lib'?'no-cache':'default'});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  if(!onProgress||!r.body)return decrypt(await r.arrayBuffer());
+  const total=+r.headers.get('content-length')||0,rd=r.body.getReader(),parts=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onProgress(total?got/total:0)}
+  return decrypt(await new Blob(parts).arrayBuffer());
+}
+
+// ====== Hilfen ======
+const $=id=>document.getElementById(id);
+const fmt=s=>{if(!isFinite(s))return'0:00';s=Math.floor(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const pos=id=>{try{return JSON.parse(localStorage.getItem('pos:'+id)||'null')}catch(e){return null}};
+const setPos=(id,t,d)=>{try{localStorage.setItem('pos:'+id,JSON.stringify({t,d}))}catch(e){}};
+const urls=new Map();const url=(k,b)=>{if(!b)return'';if(!urls.has(k))urls.set(k,URL.createObjectURL(b));return urls.get(k)};
+
+let LIB=null, albums=[], current=null, queue=[], viewStack=[], offline=new Set();
+
+// ====== Navigation ======
+function show(id,push=true){
+  const prev=document.querySelector('.view.active');
+  if(push&&prev&&prev.id!==id)viewStack.push(prev.id);
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===id));
+  const inApp=id!=='start';
+  $('tabs').hidden=!inApp;$('mini').hidden=!(inApp&&current&&id!=='player');
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.goto===id));
+  if(id==='library')renderLibrary();
+  if(id==='settings')renderStorage();
+  window.scrollTo(0,0);
+}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-goto]');if(g)show(g.dataset.goto)});
+$('enterBtn').onclick=()=>show('library');
+$('playerBack').onclick=()=>show(viewStack.pop()||'library',false);
+
+// ====== Bibliothek laden ======
+async function loadLibrary(){
+  let raw;
+  try{raw=await fetchDec('lib');await put('settings','lib',raw)}      // online: frisch holen, für offline merken
+  catch(e){if(e.name==='OperationError')throw e;raw=await get('settings','lib');if(!raw)throw e}   // offline: gemerkte Bibliothek
+  LIB=JSON.parse(new TextDecoder().decode(raw));
+  albums=Object.values(LIB.albums).sort((a,b)=>a.name.localeCompare(b.name,'de',{numeric:true}));
+  albums.forEach(a=>a.tracks.forEach(t=>t.album=a));
+  offline=new Set(await keysOf('audio'));
+  const ded=(await get('settings','dedication'))||LIB.dedication||FALLBACK_DEDICATION;
+  $('dedText').textContent=ded;$('dedEdit').value=ded;
+  if(LIB.face){const f=await blobFor('covers','face','image/jpeg');if(f)setFace(f)}
+}
+async function blobFor(s,id,type){
+  let b=await get(s,id);if(b)return b;
+  try{b=new Blob([await fetchDec(id)],{type});await put(s,id,b);return b}catch(e){return null}
+}
+function setFace(b){$('faceImg').src=url('face',b);$('faceImg').hidden=false;$('facePlaceholder').hidden=true}
+
+function albumProgress(a){return a.tracks.filter(t=>{const p=pos(t.id);return p&&p.d&&p.t>p.d-5}).length}
+function renderLibrary(){
+  const g=$('albumGrid');g.innerHTML='';$('emptyLib').hidden=albums.length>0;
+  albums.forEach(a=>{
+    const b=document.createElement('button');b.className='album';
+    b.innerHTML=`<div class="disc"><div class="noc">🎭</div></div><div class="a-title"></div><div class="a-prog">${albumProgress(a)} von ${a.tracks.length} gehört</div>`;
+    b.querySelector('.a-title').textContent=a.name;
+    if(a.cover)blobFor('covers',a.cover,'image/jpeg').then(c=>{if(c){const i=document.createElement('img');i.src=url(a.cover,c);b.querySelector('.noc').replaceWith(i)}});
+    b.onclick=()=>openAlbum(a);g.appendChild(b);
+  });
+}
+let openA=null;
+async function openAlbum(a){
+  openA=a;$('albumTitle').textContent=a.name;$('dlStatus').textContent='';
+  $('albumCover').src='icons/icon-512.png';
+  if(a.cover)blobFor('covers',a.cover,'image/jpeg').then(c=>{if(c&&openA===a)$('albumCover').src=url(a.cover,c)});
+  renderTracks(a);show('album');
+}
+function renderTracks(a){
+  const ol=$('trackList');ol.innerHTML='';
+  a.tracks.forEach((t,i)=>{
+    const p=pos(t.id),pct=p&&p.d?Math.min(100,p.t/p.d*100):0,done=pct>97;
+    const li=document.createElement('li');li.id='li-'+t.id;
+    li.innerHTML=`<span class="no">${i+1}</span><div class="tt"><div class="tn"></div>${pct>1&&!done?`<div class="bar-prog"><i style="width:${pct}%"></i></div>`:''}</div>`+
+      `${offline.has(t.id)?'<span class="off" title="gespeichert">📥</span>':''}${done?'<span class="done">✅</span>':''}`;
+    li.querySelector('.tn').textContent=t.title;
+    li.onclick=()=>play(t,a.tracks);ol.appendChild(li);
+  });
+  $('dlAlbum').hidden=a.tracks.every(t=>offline.has(t.id));
+}
+async function audioBlob(t,onProgress){
+  let b=await get('audio',t.id);if(b)return b;
+  b=new Blob([await fetchDec(t.id,onProgress)],{type:'audio/mpeg'});
+  try{await put('audio',t.id,b);offline.add(t.id)}catch(e){}
+  return b;
+}
+$('dlAlbum').onclick=async()=>{
+  const a=openA,todo=a.tracks.filter(t=>!offline.has(t.id));
+  for(let i=0;i<todo.length;i++){
+    try{await audioBlob(todo[i],p=>$('dlStatus').textContent=`Lade ${i+1} von ${todo.length} … ${Math.round(p*100)} %`)}
+    catch(e){$('dlStatus').textContent='Hat nicht geklappt. Bist du online?';return}
+  }
+  $('dlStatus').textContent='Alles gespeichert, geht jetzt auch ohne Internet. 🎉';
+  if(openA===a)renderTracks(a);
+};
+
+// ====== Player ======
+const audio=$('audio');
+async function play(t,list,autoplay=true){
+  current=t;queue=list||queue;
+  $('pTitle').textContent=t.title;$('pAlbum').textContent=t.album.name;$('mTitle').textContent=t.title;
+  const cov=t.album.cover?await blobFor('covers',t.album.cover,'image/jpeg'):null;
+  const covURL=cov?url(t.album.cover,cov):'icons/icon-512.png';
+  $('pCover').src=covURL;$('mCover').src=covURL;
+  try{localStorage.setItem('last',t.id)}catch(e){}
+  if(autoplay)show('player');
+  const li=$('li-'+t.id);if(li)li.classList.add('loading');
+  let b;
+  try{b=await audioBlob(t,p=>{$('pAlbum').textContent=`Wird geladen … ${Math.round(p*100)} %`})}
+  catch(e){$('pAlbum').textContent='Konnte nicht geladen werden. Bist du online?';return}
+  finally{if(li)li.classList.remove('loading')}
+  if(current!==t)return;
+  $('pAlbum').textContent=t.album.name;
+  audio.src=url('a:'+t.id,b);
+  const p=pos(t.id);
+  audio.onloadedmetadata=()=>{if(p&&p.t&&p.t<audio.duration-5)audio.currentTime=Math.max(0,p.t-3);if(autoplay)audio.play().catch(()=>{});audio.onloadedmetadata=null};
+  if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:'Kasperltheater',album:t.album.name,artwork:[{src:covURL,sizes:'512x512'}]});
+}
+function step(d){const i=queue.indexOf(current);const n=queue[i+d];if(n)play(n,queue,true)}
+const toggle=()=>audio.paused?audio.play():audio.pause();
+$('playBtn').onclick=toggle;$('mPlay').onclick=toggle;
+$('mini').onclick=e=>{if(e.target.id!=='mPlay')show('player')};
+$('backBtn').onclick=()=>audio.currentTime=Math.max(0,audio.currentTime-13);
+$('fwdBtn').onclick=()=>audio.currentTime=Math.min(audio.duration||0,audio.currentTime+37);
+$('prevBtn').onclick=()=>audio.currentTime>5?audio.currentTime=0:step(-1);
+$('nextBtn').onclick=()=>step(1);
+const syncBtn=()=>{const s=audio.paused?'play':'pause';document.querySelectorAll('#playBtn use,#mPlay use').forEach(u=>u.setAttribute('href','#i-'+s))};
+let lastSave=0;const save=()=>{if(current&&audio.duration)setPos(current.id,audio.currentTime,audio.duration)};
+audio.onplay=()=>{syncBtn();document.body.classList.add('spinning')};audio.onpause=()=>{syncBtn();save();document.body.classList.remove('spinning')};
+let seeking=false;
+audio.ontimeupdate=()=>{
+  if(!seeking)$('seek').value=audio.duration?audio.currentTime/audio.duration*100:0;
+  $('tCur').textContent=fmt(audio.currentTime);$('tDur').textContent=fmt(audio.duration);
+  if(Date.now()-lastSave>3000){lastSave=Date.now();save()}
+};
+audio.onended=()=>{if(current)setPos(current.id,audio.duration,audio.duration);step(1)};
+$('seek').oninput=()=>{seeking=true;$('tCur').textContent=fmt($('seek').value/100*audio.duration)};
+$('seek').onchange=()=>{audio.currentTime=$('seek').value/100*audio.duration;seeking=false};
+document.addEventListener('visibilitychange',save);window.addEventListener('pagehide',save);
+if('mediaSession' in navigator){const ms=navigator.mediaSession;
+  ms.setActionHandler('play',()=>audio.play());ms.setActionHandler('pause',()=>audio.pause());
+  ms.setActionHandler('seekbackward',()=>audio.currentTime-=13);ms.setActionHandler('seekforward',()=>audio.currentTime+=37);
+  ms.setActionHandler('previoustrack',()=>step(-1));ms.setActionHandler('nexttrack',()=>step(1));}
+
+// ====== Einstellungen ======
+$('dedSave').onclick=async()=>{await put('settings','dedication',$('dedEdit').value);$('dedText').textContent=$('dedEdit').value;show('dedication')};
+$('wipeBtn').onclick=async()=>{if(!confirm('Gespeicherte Folgen vom iPhone löschen? (Online bleiben sie da.)'))return;
+  await req(store('audio','readwrite').clear());offline.clear();renderStorage()};
+$('logoutBtn').onclick=async()=>{if(!confirm('Abmelden? Dann braucht es wieder das Zauberwort.'))return;
+  await req(store('settings','readwrite').delete('key'));location.reload()};
+async function renderStorage(){
+  const n=albums.reduce((s,a)=>s+a.tracks.length,0);
+  let txt=`${n} Folgen in ${albums.length} Alben, davon ${offline.size} auf dem iPhone gespeichert.`;
+  if(navigator.storage&&navigator.storage.estimate){const e=await navigator.storage.estimate();txt+=` Belegt: ${(e.usage/1e6).toFixed(0)} MB.`}
+  $('storageInfo').textContent=txt;
+}
+
+// ====== Start & Anmeldung ======
+async function unlocked(){
+  await loadLibrary();
+  $('loginForm').hidden=true;$('enterBtn').hidden=false;
+  const last=albums.flatMap(a=>a.tracks).find(t=>t.id===localStorage.getItem('last'));
+  if(last)play(last,last.album.tracks,false);
+}
+$('loginForm').onsubmit=async e=>{
+  e.preventDefault();const msg=$('loginMsg');msg.className='status';msg.textContent='Einen Moment …';
+  try{
+    const cfg=await (await fetch('data/config.json',{cache:'no-cache'})).json();
+    KEY=await deriveKey($('pw').value,cfg);
+    await unlocked();
+    await put('settings','key',KEY);msg.textContent='';
+    if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+  }catch(err){KEY=null;msg.className='status err';
+    msg.textContent=err.name==='OperationError'?'Falsches Zauberwort. Nochmal probieren!':'Keine Verbindung. Bist du online?'}
+};
+(async()=>{
+  $('titleText').textContent=NAMES;
+  db=await openDB();
+  KEY=await get('settings','key');
+  if(KEY){try{await unlocked()}catch(e){KEY=null}}
+  if(!KEY)$('loginForm').hidden=false;
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
