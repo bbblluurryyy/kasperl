@@ -96,18 +96,26 @@ async function openAlbum(a){
   if(a.cover)blobFor('covers',a.cover,'image/jpeg').then(c=>{if(c&&openA===a)$('albumCover').src=url(a.cover,c)});
   renderTracks(a);show('album');
 }
+function lastInAlbum(a){
+  if(current&&current.album===a)return current;
+  let id=null;try{id=localStorage.getItem('lastIn:'+a.name)}catch(e){}
+  return a.tracks.find(t=>t.id===id)||null;
+}
 function renderTracks(a){
   const ol=$('trackList');ol.innerHTML='';
+  const cur=lastInAlbum(a);   // nur diese eine Folge zeigt ihren Fortschritt
   a.tracks.forEach((t,i)=>{
-    const p=pos(t.id),pct=p&&p.d?Math.min(100,p.t/p.d*100):0,done=pct>97;
     const li=document.createElement('li');li.id='li-'+t.id;
-    li.innerHTML=`<span class="no">${i+1}</span><div class="tt"><div class="tn"></div>${pct>1&&!done?`<div class="bar-prog"><i style="width:${pct}%"></i></div>`:''}</div>`+
-      `<span class="flags">${offline.has(t.id)?'<svg class="ic flag" aria-label="gespeichert"><title>Für unterwegs gespeichert</title><use href="#i-saved"/></svg>':''}</span>`;
+    let bar='';
+    if(t===cur){const p=pos(t.id),pct=p&&p.d?Math.min(100,p.t/p.d*100):0;bar=`<div class="bar-prog"><i style="width:${pct}%"></i></div>`}
+    li.innerHTML=`<span class="no">${i+1}</span><div class="tt"><div class="tn"></div>${bar}</div>`;
     if(current===t){li.classList.add('now');li.querySelector('.no').innerHTML='<svg class="ic"><use href="#i-note"/></svg>'}
     li.querySelector('.tn').textContent=t.title;
     li.onclick=()=>play(t,a.tracks);ol.appendChild(li);
   });
-  $('dlAlbum').hidden=a.tracks.every(t=>offline.has(t.id));
+  const all=a.tracks.every(t=>offline.has(t.id)),btn=$('dlAlbum');
+  btn.disabled=all;btn.classList.toggle('saved',all);
+  btn.lastElementChild.textContent=all?'Für unterwegs gespeichert':'Für unterwegs speichern';
 }
 async function audioBlob(t,onProgress){
   let b=await get('audio',t.id);if(b)return b;
@@ -133,7 +141,7 @@ async function play(t,list,autoplay=true){
   const cov=t.album.cover?await blobFor('covers',t.album.cover,'image/jpeg'):null;
   const covURL=cov?url(t.album.cover,cov):'icons/icon-512.png';
   $('pCover').src=covURL;$('mCover').src=covURL;
-  try{localStorage.setItem('last',t.id)}catch(e){}
+  try{localStorage.setItem('last',t.id);localStorage.setItem('lastIn:'+t.album.name,t.id)}catch(e){}
   if(autoplay)show('player');
   if(openA)renderTracks(openA);
   const li=$('li-'+t.id);if(li)li.classList.add('loading');
@@ -194,6 +202,7 @@ const Spin=(()=>{
 })();
 let seeking=false;
 audio.ontimeupdate=()=>{
+  if(current&&audio.duration){const bar=document.querySelector('#li-'+current.id+' .bar-prog i');if(bar)bar.style.width=(audio.currentTime/audio.duration*100)+'%'}
   if(!seeking)$('seek').value=audio.duration?audio.currentTime/audio.duration*100:0;
   $('tCur').textContent=fmt(audio.currentTime);$('tDur').textContent=fmt(audio.duration);
   if(Date.now()-lastSave>3000){lastSave=Date.now();save()}

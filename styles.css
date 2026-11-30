@@ -205,3 +205,5 @@ h2,.card h2,.album .a-title,.album-head,.p-title{font-family:var(--font-head);fo
 #player .p-bottom{flex:none}
 #player .p-title{margin-bottom:2px}
 #player .controls{margin:14px 0 6px}
+
+#dlAlbum.saved{opacity:.7;border-style:dashed}
