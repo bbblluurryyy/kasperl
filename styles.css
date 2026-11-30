@@ -190,20 +190,13 @@ h2,.card h2,.album .a-title,.album-head,.p-title{font-family:var(--font-head);fo
   padding:8px 16px calc(84px + env(safe-area-inset-bottom));overflow:hidden}
 #player .bar{margin-bottom:4px;flex:none}
 #player .disc-wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px 0 16px}
-#player .disc-holder{position:relative;height:min(100%,92vw,560px);width:auto;aspect-ratio:1}
+#player .disc-holder{position:relative;flex:none;width:var(--disc,300px);height:var(--disc,300px)}
 #player .disc.player-disc{width:100%;height:100%;margin:0}
-/* Lichtreflexion: steht still, während die CD sich darunter dreht */
-.sheen{position:absolute;inset:2.5px;border-radius:50%;overflow:hidden;pointer-events:none;
-  --rx:0;--ry:0;   /* Neigung, -1 … 1 */
-  background:conic-gradient(from calc(var(--rx)*60deg - 20deg),
-     rgba(255,255,255,0) 0deg, rgba(255,236,190,.32) 25deg, rgba(170,255,215,.26) 45deg, rgba(185,195,255,.3) 65deg, rgba(255,255,255,0) 95deg,
-     rgba(255,255,255,0) 180deg, rgba(255,215,240,.3) 205deg, rgba(190,255,225,.24) 225deg, rgba(195,205,255,.28) 245deg, rgba(255,255,255,0) 275deg);
-  mix-blend-mode:normal}
-.sheen .band{position:absolute;left:-30%;top:-30%;width:160%;height:160%;
-  background:linear-gradient(115deg,rgba(255,255,255,0) 36%,rgba(255,255,255,.55) 47%,rgba(255,255,255,.2) 53%,rgba(255,255,255,0) 63%);
-  transform:translate(calc(var(--rx)*22%),calc(var(--ry)*14%))}
+
 #player .p-bottom{flex:none}
 #player .p-title{margin-bottom:2px}
 #player .controls{margin:14px 0 6px}
 
 #dlAlbum.saved{opacity:.7;border-style:dashed}
+/* Titel im Player: immer Platz für zwei Zeilen, damit die CD nicht springt */
+#player .p-title{height:2.1em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-align:center}
