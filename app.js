@@ -129,7 +129,7 @@ $('dlAlbum').onclick=async()=>{
     try{await audioBlob(todo[i],p=>$('dlStatus').textContent=`Lade ${i+1} von ${todo.length} … ${Math.round(p*100)} %`)}
     catch(e){$('dlStatus').textContent='Hat nicht geklappt. Bist du online?';return}
   }
-  $('dlStatus').textContent='Alles gespeichert, geht jetzt auch ohne Internet. 🎉';
+  $('dlStatus').textContent='';
   if(openA===a)renderTracks(a);
 };
 
