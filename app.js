@@ -77,7 +77,7 @@ async function blobFor(s,id,type){
 function setFace(b){$('faceImg').src=url('face',b);$('faceImg').hidden=false;$('facePlaceholder').hidden=true}
 
 function splitTitle(n){const m=n.match(/^(.*?)\s+(oder\s+.*)$/i);return m?[m[1],m[2]]:[n,'']}
-function renderLibrary(){
+function renderLibrary(){setTimeout(()=>Spin.refresh(),0);
   const g=$('albumGrid');g.innerHTML='';$('emptyLib').hidden=albums.length>0;
   albums.forEach(a=>{
     const b=document.createElement('button');b.className='album';
@@ -158,7 +158,40 @@ $('prevBtn').onclick=()=>audio.currentTime>5?audio.currentTime=0:step(-1);
 $('nextBtn').onclick=()=>step(1);
 const syncBtn=()=>{const s=audio.paused?'play':'pause';document.querySelectorAll('#playBtn use,#mPlay use').forEach(u=>u.setAttribute('href','#i-'+s))};
 let lastSave=0;const save=()=>{if(current&&audio.duration)setPos(current.id,audio.currentTime,audio.duration)};
-audio.onplay=()=>{syncBtn();document.body.classList.add('spinning')};audio.onpause=()=>{syncBtn();save();document.body.classList.remove('spinning')};
+audio.onplay=()=>{syncBtn();Spin.start()};audio.onpause=()=>{syncBtn();save();Spin.stop()};
+
+// ====== CD drehen: sanft anlaufen, beim Pausieren abgefedert bis aufrecht auslaufen ======
+const Spin=(()=>{
+  const SPEED=60;          // Grad pro Sekunde (eine Umdrehung in 6 s)
+  const RAMP=0.6;          // Sekunden zum Anlaufen
+  let angle=0,vel=0,mode='idle',last=0,stopFrom=0,stopTo=0,stopT=0,stopDur=0,stopV=0,raf=0;
+  const targets=()=>document.querySelectorAll('.disc.player-disc,.album.playing .disc,.disc.playing-disc');
+  const apply=()=>{const t=`rotate(${angle%360}deg)`,on=new Set(targets());on.forEach(el=>el.style.transform=t);document.querySelectorAll('.disc').forEach(el=>{if(!on.has(el)&&el.style.transform)el.style.transform=''})};
+  function frame(now){
+    const dt=Math.min(0.05,(now-last)/1000);last=now;
+    if(mode==='run'){vel=Math.min(SPEED,vel+SPEED*dt/RAMP);angle+=vel*dt}
+    else if(mode==='stop'){
+      stopT+=dt;const s=Math.min(1,stopT/stopDur),s2=s*s,s3=s2*s;
+      // Hermite-Kurve: startet mit der aktuellen Geschwindigkeit, endet sanft bei 0 und aufrecht
+      angle=(2*s3-3*s2+1)*stopFrom+(s3-2*s2+s)*stopDur*stopV+(-2*s3+3*s2)*stopTo;const p=s;
+      if(p>=1){angle=0;vel=0;mode='idle';apply();raf=0;return}
+    }
+    apply();raf=requestAnimationFrame(frame);
+  }
+  const loop=()=>{if(!raf){last=performance.now();raf=requestAnimationFrame(frame)}};
+  return{
+    start(){if(mode==='stop'){angle=angle%360;vel=SPEED*0.3}mode='run';loop()},
+    stop(){
+      if(mode==='idle')return;
+      const a=angle%360;let rest=360-a;
+      if(rest<60)rest+=360;                       // nicht abrupt bremsen
+      stopV=vel;stopFrom=a;stopTo=a+rest;stopT=0;
+      stopDur=Math.min(4,Math.max(1.6,rest/55));   // Auslaufzeit je nach Restweg
+      angle=a;vel=0;mode='stop';loop();
+    },
+    refresh:apply
+  };
+})();
 let seeking=false;
 audio.ontimeupdate=()=>{
   if(!seeking)$('seek').value=audio.duration?audio.currentTime/audio.duration*100:0;

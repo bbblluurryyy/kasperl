@@ -121,8 +121,6 @@ button{font-family:inherit;cursor:pointer}
 .album .a-prog{text-align:center}
 .disc.big{width:min(70vw,280px);margin:0 auto 16px}
 .disc.player-disc{width:min(72vw,320px,40vh);margin:4px auto 18px}
-.spinning .disc.player-disc{animation:spin 6s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
 .mini img{border-radius:50%;border:2px solid #222}
 
 /* ===== Typografie ===== */
@@ -153,7 +151,6 @@ h2,.card h2,.album .a-title,.album-head,.p-title{font-family:var(--font-head);fo
 .album .a-sub{font-size:16px;line-height:1.15;margin:0 4px 4px}
 .album .a-prog{margin:4px 4px 0}
 .album.playing .a-prog{opacity:1;color:var(--green)}
-.spinning .album.playing .disc,.spinning .disc.playing-disc{animation:spin 6s linear infinite}
 
 /* Albumseite */
 .album-head{font-size:30px;text-align:center;margin:4px 8px 4px}
