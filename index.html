@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand+SC&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Patrick+Hand+SC&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -66,7 +66,7 @@
 
 <!-- Bibliothek -->
 <section id="library" class="view">
-  <header class="bar"><h2>Unsere CDs</h2></header>
+  <header class="bar"><h1>Unsere CDs</h1></header>
   <div id="albumGrid" class="album-grid"></div>
   <div id="emptyLib" class="empty" hidden>
     <p>Noch keine Folgen da.</p>
@@ -75,18 +75,19 @@
 
 <!-- Album -->
 <section id="album" class="view">
-  <header class="bar"><button class="back" data-goto="library">‹</button><h2 id="albumTitle"></h2></header>
-  <div class="disc big"><img id="albumCover" alt=""></div>
+  <header class="bar"><button class="back" data-goto="library">‹</button><span class="crumb">Unsere CDs</span></header>
+  <div class="disc big" id="albumDisc"><img id="albumCover" alt=""></div>
+  <h2 class="album-head" id="albumTitle"></h2><p class="subtitle" id="albumSub"></p>
   <div class="center"><button class="small-btn" id="dlAlbum">⬇︎ Für unterwegs speichern</button><div id="dlStatus" class="status"></div></div>
   <ol id="trackList" class="track-list"></ol>
 </section>
 
 <!-- Player -->
 <section id="player" class="view">
-  <header class="bar"><button class="back" id="playerBack">‹</button><h2>Jetzt läuft</h2></header>
+  <header class="bar"><button class="back" id="playerBack">‹</button><span class="crumb">Jetzt läuft</span></header>
   <div class="disc player-disc"><img id="pCover" alt=""></div>
-  <div class="p-title" id="pTitle"></div>
-  <div class="p-album" id="pAlbum"></div>
+  <h2 class="p-title" id="pTitle"></h2>
+  <p class="meta p-album" id="pAlbum"></p>
   <input type="range" id="seek" min="0" max="100" value="0" step="0.1">
   <div class="times"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
   <div class="controls">
@@ -100,20 +101,20 @@
 
 <!-- Widmung -->
 <section id="dedication" class="view">
-  <header class="bar"><h2>Für Lina</h2></header>
+  <header class="bar"><h1>Für Lina</h1></header>
   <div class="dedication-card"><p id="dedText"></p></div>
 </section>
 
 <!-- Einstellungen -->
 <section id="settings" class="view">
-  <header class="bar"><h2>Einstellungen</h2></header>
+  <header class="bar"><h1>Einstellungen</h1></header>
   <div class="card">
-    <h3>Widmung</h3>
+    <h2>Widmung</h2>
     <textarea id="dedEdit" rows="6"></textarea>
     <button class="big-btn" id="dedSave">Speichern</button>
   </div>
   <div class="card">
-    <h3>Speicher</h3>
+    <h2>Speicher</h2>
     <div id="storageInfo" class="status"></div>
     <button class="small-btn" id="wipeBtn">Gespeicherte Folgen löschen</button>
     <button class="small-btn danger" id="logoutBtn">Abmelden</button>

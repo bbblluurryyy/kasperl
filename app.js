@@ -75,19 +75,22 @@ async function blobFor(s,id,type){
 function setFace(b){$('faceImg').src=url('face',b);$('faceImg').hidden=false;$('facePlaceholder').hidden=true}
 
 function albumProgress(a){return a.tracks.filter(t=>{const p=pos(t.id);return p&&p.d&&p.t>p.d-5}).length}
+function splitTitle(n){const m=n.match(/^(.*?)\s+(oder\s+.*)$/i);return m?[m[1],m[2]]:[n,'']}
 function renderLibrary(){
   const g=$('albumGrid');g.innerHTML='';$('emptyLib').hidden=albums.length>0;
   albums.forEach(a=>{
     const b=document.createElement('button');b.className='album';
-    b.innerHTML=`<div class="disc"><div class="noc">🎭</div></div><div class="a-title"></div><div class="a-prog">${albumProgress(a)} von ${a.tracks.length} gehört</div>`;
-    b.querySelector('.a-title').textContent=a.name;
+    const [mt,st]=splitTitle(a.name);if(current&&current.album===a)b.classList.add('playing');
+    b.innerHTML=`<div class="disc"><div class="noc">🎭</div></div><h2 class="a-title"></h2>${st?'<p class="a-sub"></p>':''}<p class="a-prog">${current&&current.album===a?'♪ läuft gerade':albumProgress(a)+' von '+a.tracks.length+' gehört'}</p>`;
+    b.querySelector('.a-title').textContent=mt;if(st)b.querySelector('.a-sub').textContent=st;
     if(a.cover)blobFor('covers',a.cover,'image/jpeg').then(c=>{if(c){const i=document.createElement('img');i.src=url(a.cover,c);b.querySelector('.noc').replaceWith(i)}});
     b.onclick=()=>openAlbum(a);g.appendChild(b);
   });
 }
 let openA=null;
 async function openAlbum(a){
-  openA=a;$('albumTitle').textContent=a.name;$('dlStatus').textContent='';
+  openA=a;{const [mt,st]=splitTitle(a.name);$('albumTitle').textContent=mt;$('albumSub').textContent=st;$('albumSub').hidden=!st}
+  $('albumDisc').classList.toggle('playing-disc',!!(current&&current.album===a));$('dlStatus').textContent='';
   $('albumCover').src='icons/icon-512.png';
   if(a.cover)blobFor('covers',a.cover,'image/jpeg').then(c=>{if(c&&openA===a)$('albumCover').src=url(a.cover,c)});
   renderTracks(a);show('album');
@@ -124,7 +127,7 @@ $('dlAlbum').onclick=async()=>{
 const audio=$('audio');
 async function play(t,list,autoplay=true){
   current=t;queue=list||queue;
-  $('pTitle').textContent=t.title;$('pAlbum').textContent=t.album.name;$('mTitle').textContent=t.title;
+  $('pTitle').textContent=t.title;$('pAlbum').textContent=splitTitle(t.album.name)[0];$('mTitle').textContent=t.title;
   const cov=t.album.cover?await blobFor('covers',t.album.cover,'image/jpeg'):null;
   const covURL=cov?url(t.album.cover,cov):'icons/icon-512.png';
   $('pCover').src=covURL;$('mCover').src=covURL;
@@ -136,7 +139,7 @@ async function play(t,list,autoplay=true){
   catch(e){$('pAlbum').textContent='Konnte nicht geladen werden. Bist du online?';return}
   finally{if(li)li.classList.remove('loading')}
   if(current!==t)return;
-  $('pAlbum').textContent=t.album.name;
+  $('pAlbum').textContent=splitTitle(t.album.name)[0];
   audio.src=url('a:'+t.id,b);
   const p=pos(t.id);
   audio.onloadedmetadata=()=>{if(p&&p.t&&p.t<audio.duration-5)audio.currentTime=Math.max(0,p.t-3);if(autoplay)audio.play().catch(()=>{});audio.onloadedmetadata=null};
@@ -176,7 +179,7 @@ $('logoutBtn').onclick=async()=>{if(!confirm('Abmelden? Dann braucht es wieder d
   await req(store('settings','readwrite').delete('key'));location.reload()};
 async function renderStorage(){
   const n=albums.reduce((s,a)=>s+a.tracks.length,0);
-  let txt=`${n} Folgen in ${albums.length} Alben, davon ${offline.size} auf dem iPhone gespeichert.`;
+  let txt=`${n} Folgen in ${albums.length} ${albums.length===1?"Album":"Alben"}, davon ${offline.size} auf dem iPhone gespeichert.`;
   if(navigator.storage&&navigator.storage.estimate){const e=await navigator.storage.estimate();txt+=` Belegt: ${(e.usage/1e6).toFixed(0)} MB.`}
   $('storageInfo').textContent=txt;
 }
