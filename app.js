@@ -207,7 +207,7 @@ audio.ontimeupdate=()=>{
   $('tCur').textContent=fmt(audio.currentTime);$('tDur').textContent=fmt(audio.duration);
   if(Date.now()-lastSave>3000){lastSave=Date.now();save()}
 };
-audio.onended=()=>{if(current)setPos(current.id,audio.duration,audio.duration);step(1)};
+audio.onended=()=>{if(current)setPos(current.id,audio.duration,audio.duration);if(Sleep.atEnd()){Sleep.fire();return}step(1)};
 $('seek').oninput=()=>{seeking=true;$('tCur').textContent=fmt($('seek').value/100*audio.duration)};
 $('seek').onchange=()=>{audio.currentTime=$('seek').value/100*audio.duration;seeking=false};
 document.addEventListener('visibilitychange',save);window.addEventListener('pagehide',save);
@@ -266,3 +266,33 @@ function sizeDisc(){
 }
 addEventListener('resize',sizeDisc);addEventListener('orientationchange',()=>setTimeout(sizeDisc,300));
 if(window.ResizeObserver)new ResizeObserver(sizeDisc).observe(document.querySelector('#player .disc-wrap'));
+
+// ====== Einschlaf-Timer ======
+const Sleep=(()=>{
+  let until=0,endOfTrack=false,tick=0;
+  const btn=$('sleepBtn'),left=$('sleepLeft'),sheet=$('sleepSheet');
+  function render(){
+    const on=until>0||endOfTrack;btn.classList.toggle('on',on);$('sleepOff').hidden=!on;
+    if(endOfTrack)left.textContent='Folgenende';
+    else if(until){const s=Math.max(0,Math.ceil((until-Date.now())/1000));left.textContent=fmt(s)}
+    else left.textContent='';
+    document.querySelectorAll('.sleep-grid button').forEach(b=>b.classList.toggle('sel',(b.dataset.min==='end'&&endOfTrack)));
+  }
+  function check(){if(until&&Date.now()>=until)fire();else render()}
+  function fire(){until=0;endOfTrack=false;clearInterval(tick);tick=0;audio.pause();render()}
+  function set(min){
+    clearInterval(tick);tick=0;
+    if(min==='end'){endOfTrack=true;until=0}
+    else{endOfTrack=false;until=Date.now()+min*60000;tick=setInterval(check,1000)}
+    render();sheet.hidden=true;
+    if(audio.paused&&current)audio.play().catch(()=>{});
+  }
+  btn.onclick=()=>{render();sheet.hidden=false};
+  $('sleepClose').onclick=()=>sheet.hidden=true;
+  sheet.onclick=e=>{if(e.target===sheet)sheet.hidden=true};
+  $('sleepOff').onclick=()=>{until=0;endOfTrack=false;clearInterval(tick);tick=0;render();sheet.hidden=true};
+  document.querySelectorAll('.sleep-grid button').forEach(b=>b.onclick=()=>set(b.dataset.min==='end'?'end':+b.dataset.min));
+  audio.addEventListener('timeupdate',()=>{if(until)check()});   // läuft auch weiter, wenn das iPhone gesperrt ist
+  document.addEventListener('visibilitychange',()=>{if(until)check()});
+  return{atEnd:()=>endOfTrack,fire};
+})();
