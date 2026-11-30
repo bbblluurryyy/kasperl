@@ -93,7 +93,8 @@
 <!-- Player -->
 <section id="player" class="view">
   <header class="bar"><button class="back" id="playerBack"><span class="arrow">‹</span><span class="crumb" id="playerBackLabel">Unsere CDs</span></button></header>
-  <div class="disc player-disc"><img id="pCover" alt=""></div>
+  <div class="disc-wrap"><div class="disc player-disc"><img id="pCover" alt=""></div></div>
+  <div class="p-bottom">
   <h2 class="p-title" id="pTitle"></h2>
   <p class="meta p-album" id="pAlbum"></p>
   <input type="range" id="seek" min="0" max="100" value="0" step="0.1">
@@ -105,6 +106,8 @@
     <button id="fwdBtn" class="skip" aria-label="37 Sekunden vor"><svg class="ic"><use href="#i-fwd"/></svg><b>37</b></button>
     <button id="nextBtn" aria-label="Nächste Folge"><svg class="ic"><use href="#i-next"/></svg></button>
   </div>
+  </div>
+
 </section>
 
 <!-- Widmung -->
