@@ -47,6 +47,7 @@ function show(id,push=true){
   const inApp=id!=='start';
   $('tabs').hidden=!inApp;$('mini').hidden=!(inApp&&current&&id!=='player');
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.goto===id));
+  if(id==='player'){const back=viewStack[viewStack.length-1];$('playerBackLabel').textContent=(back==='album'&&openA)?splitTitle(openA.name)[0]:(VIEW_NAMES[back]||'Unsere CDs')}
   if(id==='library')renderLibrary();
   if(id==='settings')renderStorage();
   window.scrollTo(0,0);
@@ -54,6 +55,7 @@ function show(id,push=true){
 document.addEventListener('click',e=>{const g=e.target.closest('[data-goto]');if(g)show(g.dataset.goto)});
 $('enterBtn').onclick=()=>show('library');
 $('playerBack').onclick=()=>show(viewStack.pop()||'library',false);
+const VIEW_NAMES={library:'Unsere CDs',album:'Zurück zur CD',dedication:'Für Lina',settings:'Einstellungen'};
 
 // ====== Bibliothek laden ======
 async function loadLibrary(){
@@ -74,14 +76,13 @@ async function blobFor(s,id,type){
 }
 function setFace(b){$('faceImg').src=url('face',b);$('faceImg').hidden=false;$('facePlaceholder').hidden=true}
 
-function albumProgress(a){return a.tracks.filter(t=>{const p=pos(t.id);return p&&p.d&&p.t>p.d-5}).length}
 function splitTitle(n){const m=n.match(/^(.*?)\s+(oder\s+.*)$/i);return m?[m[1],m[2]]:[n,'']}
 function renderLibrary(){
   const g=$('albumGrid');g.innerHTML='';$('emptyLib').hidden=albums.length>0;
   albums.forEach(a=>{
     const b=document.createElement('button');b.className='album';
     const [mt,st]=splitTitle(a.name);if(current&&current.album===a)b.classList.add('playing');
-    b.innerHTML=`<div class="disc"><div class="noc">🎭</div></div><h2 class="a-title"></h2>${st?'<p class="a-sub"></p>':''}<p class="a-prog">${current&&current.album===a?'♪ läuft gerade':albumProgress(a)+' von '+a.tracks.length+' gehört'}</p>`;
+    b.innerHTML=`<div class="disc"><div class="noc">🎭</div></div><h2 class="a-title"></h2>${st?'<p class="a-sub"></p>':''}<p class="a-prog">${current&&current.album===a?'♪ läuft gerade':a.tracks.length+' Folgen'}</p>`;
     b.querySelector('.a-title').textContent=mt;if(st)b.querySelector('.a-sub').textContent=st;
     if(a.cover)blobFor('covers',a.cover,'image/jpeg').then(c=>{if(c){const i=document.createElement('img');i.src=url(a.cover,c);b.querySelector('.noc').replaceWith(i)}});
     b.onclick=()=>openAlbum(a);g.appendChild(b);
@@ -101,7 +102,7 @@ function renderTracks(a){
     const p=pos(t.id),pct=p&&p.d?Math.min(100,p.t/p.d*100):0,done=pct>97;
     const li=document.createElement('li');li.id='li-'+t.id;
     li.innerHTML=`<span class="no">${i+1}</span><div class="tt"><div class="tn"></div>${pct>1&&!done?`<div class="bar-prog"><i style="width:${pct}%"></i></div>`:''}</div>`+
-      `<span class="flags">${offline.has(t.id)?'<svg class="ic flag" aria-label="gespeichert"><title>Für unterwegs gespeichert</title><use href="#i-saved"/></svg>':''}${done?'<svg class="ic flag" aria-label="gehört"><title>Schon gehört</title><use href="#i-done"/></svg>':''}</span>`;
+      `<span class="flags">${offline.has(t.id)?'<svg class="ic flag" aria-label="gespeichert"><title>Für unterwegs gespeichert</title><use href="#i-saved"/></svg>':''}</span>`;
     if(current===t){li.classList.add('now');li.querySelector('.no').innerHTML='<svg class="ic"><use href="#i-note"/></svg>'}
     li.querySelector('.tn').textContent=t.title;
     li.onclick=()=>play(t,a.tracks);ol.appendChild(li);
@@ -150,7 +151,7 @@ async function play(t,list,autoplay=true){
 function step(d){const i=queue.indexOf(current);const n=queue[i+d];if(n)play(n,queue,true)}
 const toggle=()=>audio.paused?audio.play():audio.pause();
 $('playBtn').onclick=toggle;$('mPlay').onclick=toggle;
-$('mini').onclick=e=>{if(e.target.id!=='mPlay')show('player')};
+$('mini').onclick=e=>{if(!e.target.closest('#mPlay'))show('player')};
 $('backBtn').onclick=()=>audio.currentTime=Math.max(0,audio.currentTime-13);
 $('fwdBtn').onclick=()=>audio.currentTime=Math.min(audio.duration||0,audio.currentTime+37);
 $('prevBtn').onclick=()=>audio.currentTime>5?audio.currentTime=0:step(-1);

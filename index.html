@@ -51,10 +51,6 @@
       <path d="M24 6 V27" fill="none" stroke="#49984B" stroke-width="5"/>
       <path d="M15 19 L24 29 L33 19" fill="none" stroke="#49984B" stroke-width="5"/>
       <path d="M24 6 V27 M15 19 L24 29 L33 19" fill="none" stroke="#222" stroke-width="1.4"/></g></symbol>
-    <symbol id="i-done" viewBox="0 0 48 48"><g filter="url(#wobble)" stroke-linecap="round" stroke-linejoin="round" fill="none">
-      <circle cx="24" cy="24" r="18" fill="#F8DCE9" stroke="#222" stroke-width="2.4"/>
-      <path d="M14 25 L21 32 L35 15" stroke="#49984B" stroke-width="6"/>
-      <path d="M14 25 L21 32 L35 15" stroke="#222" stroke-width="1.4"/></g></symbol>
     <symbol id="i-note" viewBox="0 0 48 48"><g filter="url(#wobble)" stroke="#222" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
       <path d="M19 34 V10 L37 6 V30" fill="none"/>
       <ellipse cx="14" cy="35" rx="6" ry="4.5" fill="#49984B"/><ellipse cx="32" cy="31" rx="6" ry="4.5" fill="#49984B"/></g></symbol>
@@ -87,7 +83,7 @@
 
 <!-- Album -->
 <section id="album" class="view">
-  <header class="bar"><button class="back" data-goto="library">‹</button><span class="crumb">Unsere CDs</span></header>
+  <header class="bar"><button class="back" data-goto="library"><span class="arrow">‹</span><span class="crumb">Unsere CDs</span></button></header>
   <div class="disc big" id="albumDisc"><img id="albumCover" alt=""></div>
   <h2 class="album-head" id="albumTitle"></h2><p class="subtitle" id="albumSub"></p>
   <div class="center"><button class="small-btn" id="dlAlbum"><svg class="ic"><use href="#i-saved"/></svg>Für unterwegs speichern</button><div id="dlStatus" class="status"></div></div>
@@ -96,7 +92,7 @@
 
 <!-- Player -->
 <section id="player" class="view">
-  <header class="bar"><button class="back" id="playerBack">‹</button><span class="crumb">Jetzt läuft</span></header>
+  <header class="bar"><button class="back" id="playerBack"><span class="arrow">‹</span><span class="crumb" id="playerBackLabel">Unsere CDs</span></button></header>
   <div class="disc player-disc"><img id="pCover" alt=""></div>
   <h2 class="p-title" id="pTitle"></h2>
   <p class="meta p-album" id="pAlbum"></p>
