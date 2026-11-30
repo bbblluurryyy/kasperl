@@ -101,7 +101,8 @@ function renderTracks(a){
     const p=pos(t.id),pct=p&&p.d?Math.min(100,p.t/p.d*100):0,done=pct>97;
     const li=document.createElement('li');li.id='li-'+t.id;
     li.innerHTML=`<span class="no">${i+1}</span><div class="tt"><div class="tn"></div>${pct>1&&!done?`<div class="bar-prog"><i style="width:${pct}%"></i></div>`:''}</div>`+
-      `${offline.has(t.id)?'<span class="off" title="gespeichert">📥</span>':''}${done?'<span class="done">✅</span>':''}`;
+      `<span class="flags">${offline.has(t.id)?'<svg class="ic flag" aria-label="gespeichert"><title>Für unterwegs gespeichert</title><use href="#i-saved"/></svg>':''}${done?'<svg class="ic flag" aria-label="gehört"><title>Schon gehört</title><use href="#i-done"/></svg>':''}</span>`;
+    if(current===t){li.classList.add('now');li.querySelector('.no').innerHTML='<svg class="ic"><use href="#i-note"/></svg>'}
     li.querySelector('.tn').textContent=t.title;
     li.onclick=()=>play(t,a.tracks);ol.appendChild(li);
   });
@@ -133,6 +134,7 @@ async function play(t,list,autoplay=true){
   $('pCover').src=covURL;$('mCover').src=covURL;
   try{localStorage.setItem('last',t.id)}catch(e){}
   if(autoplay)show('player');
+  if(openA)renderTracks(openA);
   const li=$('li-'+t.id);if(li)li.classList.add('loading');
   let b;
   try{b=await audioBlob(t,p=>{$('pAlbum').textContent=`Wird geladen … ${Math.round(p*100)} %`})}

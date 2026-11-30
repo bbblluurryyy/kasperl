@@ -46,6 +46,18 @@
       <path d="M10 22 A16 16 0 1 1 14 36"/><path d="M4 17 L10 23 L16 17"/></g></symbol>
     <symbol id="i-fwd" viewBox="0 0 48 48"><g filter="url(#wobble)" stroke="#2F6B31" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
       <path d="M38 22 A16 16 0 1 0 34 36"/><path d="M44 17 L38 23 L32 17"/></g></symbol>
+    <symbol id="i-saved" viewBox="0 0 48 48"><g filter="url(#wobble)" stroke="#222" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 28 V39 H40 V28" fill="none"/>
+      <path d="M24 6 V27" fill="none" stroke="#49984B" stroke-width="5"/>
+      <path d="M15 19 L24 29 L33 19" fill="none" stroke="#49984B" stroke-width="5"/>
+      <path d="M24 6 V27 M15 19 L24 29 L33 19" fill="none" stroke="#222" stroke-width="1.4"/></g></symbol>
+    <symbol id="i-done" viewBox="0 0 48 48"><g filter="url(#wobble)" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <circle cx="24" cy="24" r="18" fill="#F8DCE9" stroke="#222" stroke-width="2.4"/>
+      <path d="M14 25 L21 32 L35 15" stroke="#49984B" stroke-width="6"/>
+      <path d="M14 25 L21 32 L35 15" stroke="#222" stroke-width="1.4"/></g></symbol>
+    <symbol id="i-note" viewBox="0 0 48 48"><g filter="url(#wobble)" stroke="#222" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M19 34 V10 L37 6 V30" fill="none"/>
+      <ellipse cx="14" cy="35" rx="6" ry="4.5" fill="#49984B"/><ellipse cx="32" cy="31" rx="6" ry="4.5" fill="#49984B"/></g></symbol>
   </defs>
 </svg>
 
@@ -78,7 +90,7 @@
   <header class="bar"><button class="back" data-goto="library">‹</button><span class="crumb">Unsere CDs</span></header>
   <div class="disc big" id="albumDisc"><img id="albumCover" alt=""></div>
   <h2 class="album-head" id="albumTitle"></h2><p class="subtitle" id="albumSub"></p>
-  <div class="center"><button class="small-btn" id="dlAlbum">⬇︎ Für unterwegs speichern</button><div id="dlStatus" class="status"></div></div>
+  <div class="center"><button class="small-btn" id="dlAlbum"><svg class="ic"><use href="#i-saved"/></svg>Für unterwegs speichern</button><div id="dlStatus" class="status"></div></div>
   <ol id="trackList" class="track-list"></ol>
 </section>
 

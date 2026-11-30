@@ -173,3 +173,12 @@ h2,.card h2,.album .a-title,.album-head,.p-title{font-family:var(--font-head);fo
 .mini .m-text{font-family:var(--font-body);font-size:17px}
 .tabs button span{font-family:var(--font-head);font-size:13px;letter-spacing:.05em}
 .big-btn,.small-btn{font-family:var(--font-head);letter-spacing:.04em}
+
+/* Status-Icons in der Folgenliste */
+.track-list .flags{display:flex;gap:4px;align-items:center}
+.track-list .flag{width:26px;height:26px}
+.track-list li.now{background:#fff;box-shadow:inset 0 0 0 2.5px var(--green)}
+.track-list li.now .no .ic{width:24px;height:24px}
+.track-list .no{display:flex;align-items:center;justify-content:center}
+#dlAlbum{display:inline-flex;align-items:center;gap:6px}
+#dlAlbum .ic{width:22px;height:22px}
