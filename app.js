@@ -135,7 +135,7 @@ $('dlAlbum').onclick=async()=>{
 
 // ====== Player ======
 const audio=$('audio');
-async function play(t,list,autoplay=true){
+async function play(t,list,autoplay=true,resume=true){
   current=t;queue=list||queue;
   $('pTitle').textContent=t.title;$('pAlbum').textContent=splitTitle(t.album.name)[0];$('mTitle').textContent=t.title;
   const cov=t.album.cover?await blobFor('covers',t.album.cover,'image/jpeg'):null;
@@ -152,11 +152,12 @@ async function play(t,list,autoplay=true){
   if(current!==t)return;
   $('pAlbum').textContent=splitTitle(t.album.name)[0];
   audio.src=url('a:'+t.id,b);
-  const p=pos(t.id);
+  const p=resume?pos(t.id):null;   // beim Weiterspielen immer von vorn
+  if(!resume){const o=pos(t.id);setPos(t.id,0,o&&o.d||0)}
   audio.onloadedmetadata=()=>{if(p&&p.t&&p.t<audio.duration-5)audio.currentTime=Math.max(0,p.t-3);if(autoplay)audio.play().catch(()=>{});audio.onloadedmetadata=null};
   if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:'Kasperltheater',album:t.album.name,artwork:[{src:covURL,sizes:'512x512'}]});
 }
-function step(d){const i=queue.indexOf(current);const n=queue[i+d];if(n)play(n,queue,true)}
+function step(d){const i=queue.indexOf(current);const n=queue[i+d];if(n)play(n,queue,true,false)}
 const toggle=()=>audio.paused?audio.play():audio.pause();
 $('playBtn').onclick=toggle;$('mPlay').onclick=toggle;
 $('mini').onclick=e=>{if(!e.target.closest('#mPlay'))show('player')};
