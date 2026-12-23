@@ -1,4 +1,5 @@
 // ====== Anpassbar ======
+const APP_VERSION = "18";
 const NAMES = "Linas und Luisels";   // Schreibweise hier ändern
 const FALLBACK_DEDICATION = "Frohe Weihnachten! 🎄";
 
@@ -148,9 +149,10 @@ function preloadNext(){
   if(n.album.cover)blobFor('covers',n.album.cover,'image/jpeg').then(c=>{if(c)url(n.album.cover,c)});
 }
 function startAudio(t,src,autoplay,resume){
+  playbackSession();lastT=0;
   const p=resume?pos(t.id):null;   // beim Weiterspielen immer von vorn
   if(!resume){const o=pos(t.id);setPos(t.id,0,o&&o.d||0)}
-  audio.onloadedmetadata=()=>{if(p&&p.t&&p.t<audio.duration-5)audio.currentTime=Math.max(0,p.t-3);audio.onloadedmetadata=null};
+  audio.onloadedmetadata=()=>{if(p&&p.t&&p.t<audio.duration-5)seekTo(Math.max(0,p.t-3));audio.onloadedmetadata=null};
   audio.src=src;
   if(autoplay)audio.play().catch(()=>{});   // sofort, nicht erst nach loadedmetadata
 }
@@ -183,9 +185,9 @@ function step(d){const i=queue.indexOf(current);const n=queue[i+d];if(n)play(n,q
 const toggle=()=>audio.paused?audio.play():audio.pause();
 $('playBtn').onclick=toggle;$('mPlay').onclick=toggle;
 $('mini').onclick=e=>{if(!e.target.closest('#mPlay'))show('player')};
-$('backBtn').onclick=()=>audio.currentTime=Math.max(0,audio.currentTime-13);
-$('fwdBtn').onclick=()=>audio.currentTime=Math.min(audio.duration||0,audio.currentTime+37);
-$('prevBtn').onclick=()=>audio.currentTime>5?audio.currentTime=0:step(-1);
+$('backBtn').onclick=()=>seekTo(Math.max(0,audio.currentTime-13));
+$('fwdBtn').onclick=()=>seekTo(Math.min((audio.duration||0)-0.5,audio.currentTime+37));
+$('prevBtn').onclick=()=>audio.currentTime>5?seekTo(0):step(-1);
 $('nextBtn').onclick=()=>step(1);
 const syncBtn=()=>{const s=audio.paused?'play':'pause';document.querySelectorAll('#playBtn use,#mPlay use').forEach(u=>u.setAttribute('href','#i-'+s))};
 let lastSave=0;const save=()=>{if(current&&audio.duration)setPos(current.id,audio.currentTime,audio.duration)};
@@ -230,14 +232,36 @@ audio.ontimeupdate=()=>{
   $('tCur').textContent=fmt(audio.currentTime);$('tDur').textContent=fmt(audio.duration);
   if(Date.now()-lastSave>3000){lastSave=Date.now();save()}
 };
-audio.onended=()=>{if(current)setPos(current.id,audio.duration,audio.duration);if(Sleep.atEnd()){Sleep.fire();return}step(1)};
+// Gesperrtes iPhone: Ein natürliches "ended" schließt bei iOS die Audio-Sitzung, danach darf die App im Hintergrund
+// nicht mehr neu starten. Deshalb läuft jede Folge mit loop=true; das Zurückspringen auf 0:00 am Ende erkennen wir
+// und wechseln im selben Ereignis (ohne Warten) zur schon vorgeladenen nächsten Folge.
+audio.loop=true;
+let selfSeek=false,lastT=0;
+function seekTo(t){selfSeek=true;audio.currentTime=t}
+audio.addEventListener('seeked',()=>{selfSeek=false});
+audio.addEventListener('timeupdate',()=>{lastT=audio.currentTime});
+function trackEnded(){
+  if(current)setPos(current.id,audio.duration,audio.duration);
+  if(Sleep.atEnd()){audio.pause();seekTo(0);Sleep.fire();return}
+  const i=queue.indexOf(current);
+  if(queue[i+1])step(1);else{audio.pause();seekTo(0)}     // letzte Folge: einfach anhalten
+}
+audio.addEventListener('seeking',()=>{
+  const d=audio.duration;
+  if(!selfSeek&&d&&lastT>d-3&&audio.currentTime<1.5){lastT=0;trackEnded()}
+});
+audio.onended=()=>trackEnded();   // falls loop doch nicht greift
 $('seek').oninput=()=>{seeking=true;$('tCur').textContent=fmt($('seek').value/100*audio.duration)};
-$('seek').onchange=()=>{audio.currentTime=$('seek').value/100*audio.duration;seeking=false};
+$('seek').onchange=()=>{seekTo(Math.min($('seek').value/100*audio.duration,audio.duration-0.5));seeking=false};
 document.addEventListener('visibilitychange',save);window.addEventListener('pagehide',save);
 if('mediaSession' in navigator){const ms=navigator.mediaSession;
   ms.setActionHandler('play',()=>audio.play());ms.setActionHandler('pause',()=>audio.pause());
-  ms.setActionHandler('seekbackward',()=>audio.currentTime-=13);ms.setActionHandler('seekforward',()=>audio.currentTime+=37);
-  ms.setActionHandler('previoustrack',()=>step(-1));ms.setActionHandler('nexttrack',()=>step(1));}
+  const reg=()=>{try{ms.setActionHandler('play',()=>audio.play());ms.setActionHandler('pause',()=>audio.pause());
+    ms.setActionHandler('seekbackward',null);ms.setActionHandler('seekforward',null);
+    ms.setActionHandler('previoustrack',()=>step(-1));ms.setActionHandler('nexttrack',()=>step(1))}catch(e){}};
+  reg();audio.addEventListener('playing',reg);}   // iOS nimmt die Knöpfe erst an, wenn wir "Now Playing" sind
+function playbackSession(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}}
+audio.addEventListener('play',playbackSession);
 
 // ====== Einstellungen ======
 $('dedSave').onclick=async()=>{await put('settings','dedication',$('dedEdit').value);$('dedText').textContent=$('dedEdit').value;show('dedication')};
@@ -247,7 +271,7 @@ $('logoutBtn').onclick=async()=>{if(!confirm('Abmelden? Dann braucht es wieder d
   await req(store('settings','readwrite').delete('key'));location.reload()};
 async function renderStorage(){
   const n=albums.reduce((s,a)=>s+a.tracks.length,0);
-  let txt=`${n} Folgen in ${albums.length} ${albums.length===1?"Album":"Alben"}, davon ${offline.size} auf dem iPhone gespeichert.`;
+  let txt=`App-Version ${APP_VERSION}. ${n} Folgen in ${albums.length} ${albums.length===1?"Album":"Alben"}, davon ${offline.size} auf dem iPhone gespeichert.`;
   if(navigator.storage&&navigator.storage.estimate){const e=await navigator.storage.estimate();txt+=` Belegt: ${(e.usage/1e6).toFixed(0)} MB.`}
   $('storageInfo').textContent=txt;
 }
@@ -271,7 +295,7 @@ $('loginForm').onsubmit=async e=>{
     msg.textContent=err.name==='OperationError'?'Falsches Zauberwort. Nochmal probieren!':'Keine Verbindung. Bist du online?'}
 };
 (async()=>{
-  $('titleText').textContent=NAMES;
+  $('titleText').textContent=NAMES;$('ver').textContent='Version '+APP_VERSION;
   db=await openDB();
   KEY=await get('settings','key');
   if(KEY){try{await unlocked()}catch(e){KEY=null}}
@@ -319,3 +343,11 @@ const Sleep=(()=>{
   document.addEventListener('visibilitychange',()=>{if(until)check()});
   return{atEnd:()=>endOfTrack,fire};
 })();
+
+// ====== Updates: beim Zurückkommen in die App neue Version holen ======
+async function checkUpdate(){
+  try{const r=await fetch('version.json',{cache:'no-store'});const v=(await r.json()).v;
+    if(v&&v!==APP_VERSION&&audio.paused){const reg=await navigator.serviceWorker?.getRegistration();if(reg)await reg.update();location.reload()}}catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
+checkUpdate();

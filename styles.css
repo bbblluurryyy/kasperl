@@ -222,3 +222,5 @@ h2,.card h2,.album .a-title,.album-head,.p-title{font-family:var(--font-head);fo
 .sleep-grid button:active,.sleep-grid button.sel{background:var(--green);color:#fff}
 .sheet .small-btn{display:block;margin:0 auto 8px;font-family:var(--font-head)}
 .sheet-close{display:block;margin:4px auto 0;background:none;border:none;font-family:var(--font-head);font-size:18px;color:var(--green-dark);padding:10px 20px}
+
+.ver{margin-top:18px;font-family:var(--font-head);font-size:13px;letter-spacing:.06em;opacity:.55}
