@@ -135,15 +135,41 @@ $('dlAlbum').onclick=async()=>{
 
 // ====== Player ======
 const audio=$('audio');
+// Gesperrtes iPhone: iOS startet die nächste Folge nur, wenn sie sofort (ohne Warten) im "ended"-Ereignis
+// gestartet wird. Deshalb wird die nächste Folge vorab geladen und entschlüsselt.
+const readyURL=id=>urls.get('a:'+id);
+let preloading=null;
+function preloadNext(){
+  if(!current)return;const n=queue[queue.indexOf(current)+1];
+  if(!n||readyURL(n.id)||preloading===n.id)return;
+  for(const k of [...urls.keys()])if(k.startsWith('a:')&&k!=='a:'+current.id&&k!=='a:'+n.id&&audio.src!==urls.get(k)){URL.revokeObjectURL(urls.get(k));urls.delete(k)}
+  preloading=n.id;
+  audioBlob(n).then(b=>{url('a:'+n.id,b)}).catch(()=>{}).finally(()=>{if(preloading===n.id)preloading=null});
+  if(n.album.cover)blobFor('covers',n.album.cover,'image/jpeg').then(c=>{if(c)url(n.album.cover,c)});
+}
+function startAudio(t,src,autoplay,resume){
+  const p=resume?pos(t.id):null;   // beim Weiterspielen immer von vorn
+  if(!resume){const o=pos(t.id);setPos(t.id,0,o&&o.d||0)}
+  audio.onloadedmetadata=()=>{if(p&&p.t&&p.t<audio.duration-5)audio.currentTime=Math.max(0,p.t-3);audio.onloadedmetadata=null};
+  audio.src=src;
+  if(autoplay)audio.play().catch(()=>{});   // sofort, nicht erst nach loadedmetadata
+}
+function setMeta(t){
+  const covURL=(t.album.cover&&urls.get(t.album.cover))||'icons/icon-512.png';
+  $('pCover').src=covURL;$('mCover').src=covURL;
+  if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:'Kasperltheater',album:t.album.name,artwork:[{src:new URL(covURL,location.href).href,sizes:'512x512'}]});
+}
 async function play(t,list,autoplay=true,resume=true){
   current=t;queue=list||queue;
   $('pTitle').textContent=t.title;$('pAlbum').textContent=splitTitle(t.album.name)[0];$('mTitle').textContent=t.title;
-  const cov=t.album.cover?await blobFor('covers',t.album.cover,'image/jpeg'):null;
-  const covURL=cov?url(t.album.cover,cov):'icons/icon-512.png';
-  $('pCover').src=covURL;$('mCover').src=covURL;
   try{localStorage.setItem('last',t.id);localStorage.setItem('lastIn:'+t.album.name,t.id)}catch(e){}
-  if(autoplay)show('player');
+  const ready=readyURL(t.id);
+  if(ready){startAudio(t,ready,autoplay,resume);setMeta(t)}   // schneller Weg: ohne jedes await
+  if(autoplay&&!document.hidden)show('player');
   if(openA)renderTracks(openA);
+  if(t.album.cover&&!urls.get(t.album.cover)){const c=await blobFor('covers',t.album.cover,'image/jpeg');if(c)url(t.album.cover,c);if(current===t)setMeta(t)}
+  else if(!ready)setMeta(t);
+  if(ready)return;
   const li=$('li-'+t.id);if(li)li.classList.add('loading');
   let b;
   try{b=await audioBlob(t,p=>{$('pAlbum').textContent=`Wird geladen … ${Math.round(p*100)} %`})}
@@ -151,11 +177,7 @@ async function play(t,list,autoplay=true,resume=true){
   finally{if(li)li.classList.remove('loading')}
   if(current!==t)return;
   $('pAlbum').textContent=splitTitle(t.album.name)[0];
-  audio.src=url('a:'+t.id,b);
-  const p=resume?pos(t.id):null;   // beim Weiterspielen immer von vorn
-  if(!resume){const o=pos(t.id);setPos(t.id,0,o&&o.d||0)}
-  audio.onloadedmetadata=()=>{if(p&&p.t&&p.t<audio.duration-5)audio.currentTime=Math.max(0,p.t-3);if(autoplay)audio.play().catch(()=>{});audio.onloadedmetadata=null};
-  if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:'Kasperltheater',album:t.album.name,artwork:[{src:covURL,sizes:'512x512'}]});
+  startAudio(t,url('a:'+t.id,b),autoplay,resume);
 }
 function step(d){const i=queue.indexOf(current);const n=queue[i+d];if(n)play(n,queue,true,false)}
 const toggle=()=>audio.paused?audio.play():audio.pause();
@@ -167,7 +189,7 @@ $('prevBtn').onclick=()=>audio.currentTime>5?audio.currentTime=0:step(-1);
 $('nextBtn').onclick=()=>step(1);
 const syncBtn=()=>{const s=audio.paused?'play':'pause';document.querySelectorAll('#playBtn use,#mPlay use').forEach(u=>u.setAttribute('href','#i-'+s))};
 let lastSave=0;const save=()=>{if(current&&audio.duration)setPos(current.id,audio.currentTime,audio.duration)};
-audio.onplay=()=>{syncBtn();Spin.start()};audio.onpause=()=>{syncBtn();save();Spin.stop()};
+audio.onplay=()=>{syncBtn();Spin.start()};audio.addEventListener('playing',preloadNext);audio.onpause=()=>{syncBtn();save();Spin.stop()};
 
 // ====== CD drehen: sanft anlaufen, beim Pausieren abgefedert bis aufrecht auslaufen ======
 const Spin=(()=>{
