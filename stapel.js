@@ -1,7 +1,8 @@
 // ====== „Unsere CDs“ als Stapel: beim Wischen klappt die oberste CD von unten nach oben weg ======
 // Gescrollt wird ein unsichtbarer, nativer Scroller (Schwung und Einrasten macht iOS), die CDs folgen seiner Position.
 const Stapel=(()=>{
-  const STEP=150;           // Wischweg pro CD in px
+  const STEP=105;           // Wischweg pro CD in px
+  const EDGE=0.08;          // Anfang/Ende des Wischwegs, in denen die CD schon satt liegt (kein langsames Ausschleichen)
   const REST=7;             // so weit ist die oberste CD vorn schon angehoben (Grad)
   const OVER=103;           // hier lehnt eine umgeblätterte CD
   const box=$('stapel'),stage=$('stapelStage'),scroller=$('stapelScroll'),btn=$('viewBtn');
@@ -28,9 +29,13 @@ const Stapel=(()=>{
     scroller.scrollTop=pos*STEP;
     draw();
   }
+  function crisp(p,n){
+    if(p<=0||p>=n-1)return p;
+    const i=Math.floor(p);return i+Math.max(0,Math.min(1,(p-i-EDGE)/(1-2*EDGE)));
+  }
   function draw(){
     raf=0;const n=cards.length;if(!n||!size)return;
-    const p=Math.max(-0.4,Math.min(n-1+0.3,pos)),hinge=-size*0.53;
+    const p=crisp(Math.max(-0.4,Math.min(n-1+0.3,pos)),n),hinge=-size*0.53;
     cards.forEach((c,i)=>{
       const f=p-i,s=c.el.style;               // f>0: wird/ist umgeblättert, f<0: liegt noch darunter
       if(f>5||f<-6){s.visibility='hidden';return}

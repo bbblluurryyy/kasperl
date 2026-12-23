@@ -1,5 +1,5 @@
 // ====== Anpassbar ======
-const APP_VERSION = "20";
+const APP_VERSION = "21";
 const NAMES = "Linas und Luisels";   // Schreibweise hier ändern
 const FALLBACK_DEDICATION = "Frohe Weihnachten! 🎄";
 
