@@ -1,5 +1,5 @@
 // ====== Anpassbar ======
-const APP_VERSION = "22";
+const APP_VERSION = "23";
 const NAMES = "Linas und Luisels";   // Schreibweise hier ändern
 const FALLBACK_DEDICATION = "Frohe Weihnachten! 🎄";
 
@@ -50,7 +50,7 @@ function show(id,push=true){
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.goto===id));
   if(id==='player'){requestAnimationFrame(sizeDisc);const back=viewStack[viewStack.length-1];$('playerBackLabel').textContent=(back==='album'&&openA)?splitTitle(openA.name)[0]:(VIEW_NAMES[back]||'Unsere CDs')}
   if(id==='library')renderLibrary();
-  if(id==='settings')renderStorage();
+  if(id==='settings'){renderStorage();Offline.render()}
   window.scrollTo(0,0);
 }
 document.addEventListener('click',e=>{const g=e.target.closest('[data-goto]');if(g)show(g.dataset.goto)});
@@ -67,8 +67,9 @@ async function loadLibrary(){
   albums=Object.values(LIB.albums).sort((a,b)=>a.name.localeCompare(b.name,'de',{numeric:true}));
   albums.forEach(a=>a.tracks.forEach(t=>t.album=a));
   offline=new Set(await keysOf('audio'));
-  const ded=(await get('settings','dedication'))||LIB.dedication||FALLBACK_DEDICATION;
-  $('dedText').textContent=ded;$('dedEdit').value=ded;
+  // Widmung kommt nur noch aus der verschlüsselten Bibliothek; alte, auf dem iPhone gespeicherte Texte werden gelöscht
+  req(store('settings','readwrite').delete('dedication')).catch(()=>{});
+  $('dedText').textContent=LIB.dedication||FALLBACK_DEDICATION;
   if(LIB.face){const f=await blobFor('covers','face','image/jpeg');if(f)setFace(f)}
 }
 async function blobFor(s,id,type){
@@ -200,7 +201,7 @@ const Spin=(()=>{
   const SPEED=60;          // Grad pro Sekunde (eine Umdrehung in 6 s)
   const RAMP=0.6;          // Sekunden zum Anlaufen
   let angle=0,vel=0,mode='idle',last=0,stopFrom=0,stopTo=0,stopT=0,stopDur=0,stopV=0,raf=0;
-  const targets=()=>document.querySelectorAll('.disc.player-disc,.album.playing .disc,.s-card.playing .disc,.disc.playing-disc');
+  const targets=()=>document.querySelectorAll('.disc.player-disc,.album.playing .disc,.s-card.playing .disc,.disc.playing-disc,#mCover');
   const apply=()=>{const t=`rotate(${angle%360}deg)`,on=new Set(targets());on.forEach(el=>el.style.transform=t);document.querySelectorAll('.disc').forEach(el=>{if(!on.has(el)&&el.style.transform)el.style.transform=''})};
   function frame(now){
     const dt=Math.min(0.05,(now-last)/1000);last=now;
@@ -281,9 +282,6 @@ function playbackSession(){try{if(navigator.audioSession)navigator.audioSession.
 audio.addEventListener('play',playbackSession);
 
 // ====== Einstellungen ======
-$('dedSave').onclick=async()=>{await put('settings','dedication',$('dedEdit').value);$('dedText').textContent=$('dedEdit').value;show('dedication')};
-$('wipeBtn').onclick=async()=>{if(!confirm('Gespeicherte Folgen vom iPhone löschen? (Online bleiben sie da.)'))return;
-  await req(store('audio','readwrite').clear());offline.clear();renderStorage()};
 $('logoutBtn').onclick=async()=>{if(!confirm('Abmelden? Dann braucht es wieder das Zauberwort.'))return;
   await req(store('settings','readwrite').delete('key'));location.reload()};
 async function renderStorage(){
@@ -297,6 +295,7 @@ async function renderStorage(){
 async function unlocked(){
   await loadLibrary();
   $('loginForm').hidden=true;$('enterBtn').hidden=false;
+  Offline.render();setTimeout(()=>Offline.run(),1500);
   const last=albums.flatMap(a=>a.tracks).find(t=>t.id===localStorage.getItem('last'));
   if(last)play(last,last.album.tracks,false);
 }
@@ -372,3 +371,50 @@ checkUpdate();
 // Höhe der unteren Leiste (inkl. Home-Indikator) messen, damit der Mini-Player frei darüber schwebt
 function measureTabs(){const t=$('tabs');if(t&&!t.hidden)document.documentElement.style.setProperty('--tabs-h',t.offsetHeight+'px')}
 addEventListener('resize',measureTabs);if(window.ResizeObserver)new ResizeObserver(measureTabs).observe($('tabs'));
+
+// ====== Alle Titel offline speichern ======
+const Offline=(()=>{
+  const sw=$('offSwitch'),bar=$('offBar'),prog=$('offProg'),status=$('offStatus'),info=$('offInfo');
+  let running=false,stopReq=false;
+  const wanted=()=>localStorage.getItem('offlineAll')==='1';
+  const allTracks=()=>albums.flatMap(a=>a.tracks);
+  function render(msg){
+    const all=allTracks(),done=all.filter(t=>offline.has(t.id)).length;
+    sw.setAttribute('aria-checked',wanted()?'true':'false');sw.classList.toggle('on',wanted());
+    info.textContent=`${done} von ${all.length} Folgen auf dem iPhone`;
+    prog.hidden=!running;
+    if(msg!==undefined)status.textContent=msg;
+    else if(!running)status.textContent=wanted()&&done===all.length&&all.length?'Alles gespeichert, geht auch ohne Internet.':'';
+  }
+  async function run(){
+    if(running||!wanted())return;
+    const todo=allTracks().filter(t=>!offline.has(t.id));
+    if(!todo.length){render();return}
+    running=true;stopReq=false;render('');
+    bar.style.width=(allTracks().filter(x=>offline.has(x.id)).length/allTracks().length*100)+'%';
+    if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+    const total=allTracks().length;
+    for(const t of todo){
+      if(stopReq)break;
+      if(!navigator.onLine){running=false;render('Kein Internet. Es geht automatisch weiter, sobald du wieder online bist.');return}
+      const base=allTracks().filter(x=>offline.has(x.id)).length;
+      try{await audioBlob(t,p=>{bar.style.width=((base+p)/total*100)+'%';info.textContent=`${base} von ${total} Folgen auf dem iPhone`;status.textContent=`Lade „${t.title}“ …`})}
+      catch(e){running=false;render(navigator.onLine?'Laden hat nicht geklappt. Ich versuche es beim nächsten Öffnen wieder.':'Kein Internet. Es geht automatisch weiter, sobald du wieder online bist.');return}
+      if(!offline.has(t.id)){running=false;render('Nicht genug Speicherplatz auf dem iPhone. Bitte etwas Platz schaffen, dann geht es weiter.');return}
+      bar.style.width=((base+1)/total*100)+'%';
+      if($('settings').classList.contains('active'))renderStorage();
+    }
+    running=false;render(stopReq?'Angehalten. Bereits gespeicherte Folgen bleiben auf dem iPhone.':undefined);renderStorage();
+  }
+  sw.onclick=async()=>{
+    if(!wanted()){localStorage.setItem('offlineAll','1');render('');run();return}
+    localStorage.removeItem('offlineAll');stopReq=true;
+    if(offline.size&&confirm('Gespeicherte Folgen wieder vom iPhone löschen? Online bleiben sie natürlich da.')){
+      await req(store('audio','readwrite').clear());offline.clear();render('Gespeicherte Folgen gelöscht.');
+    }else render(offline.size?'Ausgeschaltet. Bereits gespeicherte Folgen bleiben auf dem iPhone.':'');
+    renderStorage();
+  };
+  addEventListener('online',run);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)run()});
+  return{render,run};
+})();

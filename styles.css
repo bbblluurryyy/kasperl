@@ -227,3 +227,13 @@ h2,.card h2,.album .a-title,.album-head,.p-title{font-family:var(--font-head);fo
 /* Mini-Player: freier über der Leiste schweben lassen */
 .mini{left:14px;right:14px;bottom:calc(var(--tabs-h,66px) + 14px);padding:10px;border-radius:20px;border:2px solid #222;box-shadow:0 8px 22px rgba(120,40,80,.28)}
 .view{padding-bottom:calc(var(--tabs-h,66px) + 120px)}
+
+/* Schalter "Alle Titel offline" */
+.toggle-row{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.toggle-row h2{margin-bottom:2px}
+.switch{flex:none;position:relative;width:64px;height:36px;border-radius:999px;border:2.5px solid #222;background:#fff;padding:0;box-shadow:0 3px 0 var(--pink-deep);transition:background .25s}
+.switch i{position:absolute;top:3px;left:3px;width:25px;height:25px;border-radius:50%;background:var(--pink-light);border:2.5px solid #222;transition:transform .25s cubic-bezier(.3,1.5,.6,1),background .25s}
+.switch.on{background:var(--green)}
+.switch.on i{transform:translateX(28px);background:#fff}
+.prog{height:14px;border-radius:999px;border:2.5px solid #222;background:#fff;overflow:hidden;margin-top:14px}
+.prog i{display:block;height:100%;width:0;background:repeating-linear-gradient(-45deg,var(--green) 0 10px,#5fb062 10px 20px);transition:width .3s}
