@@ -1,5 +1,5 @@
 // ====== Anpassbar ======
-const APP_VERSION = "19";
+const APP_VERSION = "20";
 const NAMES = "Linas und Luisels";   // Schreibweise hier ändern
 const FALLBACK_DEDICATION = "Frohe Weihnachten! 🎄";
 
@@ -79,7 +79,7 @@ function setFace(b){$('faceImg').src=url('face',b);$('faceImg').hidden=false;$('
 
 function splitTitle(n){const m=n.match(/^(.*?)\s+(oder\s+.*)$/i);return m?[m[1],m[2]]:[n,'']}
 function renderLibrary(){setTimeout(()=>Spin.refresh(),0);
-  const g=$('albumGrid');g.innerHTML='';$('emptyLib').hidden=albums.length>0;
+  const g=$('albumGrid');g.innerHTML='';$('emptyLib').hidden=albums.length>0;if(typeof Stapel!=='undefined')Stapel.render();
   albums.forEach(a=>{
     const b=document.createElement('button');b.className='album';
     const [mt,st]=splitTitle(a.name);if(current&&current.album===a)b.classList.add('playing');
@@ -200,7 +200,7 @@ const Spin=(()=>{
   const SPEED=60;          // Grad pro Sekunde (eine Umdrehung in 6 s)
   const RAMP=0.6;          // Sekunden zum Anlaufen
   let angle=0,vel=0,mode='idle',last=0,stopFrom=0,stopTo=0,stopT=0,stopDur=0,stopV=0,raf=0;
-  const targets=()=>document.querySelectorAll('.disc.player-disc,.album.playing .disc,.disc.playing-disc');
+  const targets=()=>document.querySelectorAll('.disc.player-disc,.album.playing .disc,.s-card.playing .disc,.disc.playing-disc');
   const apply=()=>{const t=`rotate(${angle%360}deg)`,on=new Set(targets());on.forEach(el=>el.style.transform=t);document.querySelectorAll('.disc').forEach(el=>{if(!on.has(el)&&el.style.transform)el.style.transform=''})};
   function frame(now){
     const dt=Math.min(0.05,(now-last)/1000);last=now;
