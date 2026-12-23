@@ -1,5 +1,5 @@
 // ====== Anpassbar ======
-const APP_VERSION = "18";
+const APP_VERSION = "19";
 const NAMES = "Linas und Luisels";   // Schreibweise hier ändern
 const FALLBACK_DEDICATION = "Frohe Weihnachten! 🎄";
 
@@ -141,15 +141,17 @@ const audio=$('audio');
 const readyURL=id=>urls.get('a:'+id);
 let preloading=null;
 function preloadNext(){
-  if(!current)return;const n=queue[queue.indexOf(current)+1];
+  if(!current)return;const i=queue.indexOf(current),n=queue[i+1];
+  if(n&&readyURL(n.id)&&queue[i+2]&&!readyURL(queue[i+2].id)&&preloading===null){const m=queue[i+2];preloading=m.id;audioBlob(m).then(b=>url('a:'+m.id,b)).catch(()=>{}).finally(()=>{if(preloading===m.id)preloading=null});return}
   if(!n||readyURL(n.id)||preloading===n.id)return;
-  for(const k of [...urls.keys()])if(k.startsWith('a:')&&k!=='a:'+current.id&&k!=='a:'+n.id&&audio.src!==urls.get(k)){URL.revokeObjectURL(urls.get(k));urls.delete(k)}
+  const keep=new Set([current.id,n.id,(queue[queue.indexOf(current)+2]||{}).id].map(x=>'a:'+x));
+  for(const k of [...urls.keys()])if(k.startsWith('a:')&&!keep.has(k)&&audio.src!==urls.get(k)){URL.revokeObjectURL(urls.get(k));urls.delete(k)}
   preloading=n.id;
   audioBlob(n).then(b=>{url('a:'+n.id,b)}).catch(()=>{}).finally(()=>{if(preloading===n.id)preloading=null});
   if(n.album.cover)blobFor('covers',n.album.cover,'image/jpeg').then(c=>{if(c)url(n.album.cover,c)});
 }
 function startAudio(t,src,autoplay,resume){
-  playbackSession();lastT=0;
+  playbackSession();lastT=0;endedFor=null;
   const p=resume?pos(t.id):null;   // beim Weiterspielen immer von vorn
   if(!resume){const o=pos(t.id);setPos(t.id,0,o&&o.d||0)}
   audio.onloadedmetadata=()=>{if(p&&p.t&&p.t<audio.duration-5)seekTo(Math.max(0,p.t-3));audio.onloadedmetadata=null};
@@ -191,7 +193,7 @@ $('prevBtn').onclick=()=>audio.currentTime>5?seekTo(0):step(-1);
 $('nextBtn').onclick=()=>step(1);
 const syncBtn=()=>{const s=audio.paused?'play':'pause';document.querySelectorAll('#playBtn use,#mPlay use').forEach(u=>u.setAttribute('href','#i-'+s))};
 let lastSave=0;const save=()=>{if(current&&audio.duration)setPos(current.id,audio.currentTime,audio.duration)};
-audio.onplay=()=>{syncBtn();Spin.start()};audio.addEventListener('playing',preloadNext);audio.onpause=()=>{syncBtn();save();Spin.stop()};
+audio.onplay=()=>{syncBtn();Spin.start()};audio.addEventListener('playing',preloadNext);audio.addEventListener('timeupdate',()=>{if(!preloading)preloadNext()});audio.onpause=()=>{syncBtn();save();Spin.stop()};
 
 // ====== CD drehen: sanft anlaufen, beim Pausieren abgefedert bis aufrecht auslaufen ======
 const Spin=(()=>{
@@ -236,20 +238,35 @@ audio.ontimeupdate=()=>{
 // nicht mehr neu starten. Deshalb läuft jede Folge mit loop=true; das Zurückspringen auf 0:00 am Ende erkennen wir
 // und wechseln im selben Ereignis (ohne Warten) zur schon vorgeladenen nächsten Folge.
 audio.loop=true;
-let selfSeek=false,lastT=0;
-function seekTo(t){selfSeek=true;audio.currentTime=t}
-audio.addEventListener('seeked',()=>{selfSeek=false});
-audio.addEventListener('timeupdate',()=>{lastT=audio.currentTime});
+let selfSeekUntil=0,lastT=0,endedFor=null;
+const selfSeek=()=>Date.now()<selfSeekUntil;
+function seekTo(t){selfSeekUntil=Date.now()+1500;audio.currentTime=t}
+function nextTrack(){return current?queue[queue.indexOf(current)+1]:null}
 function trackEnded(){
-  if(current)setPos(current.id,audio.duration,audio.duration);
+  if(!current||endedFor===current.id)return;   // nie zweimal für dieselbe Folge
+  endedFor=current.id;
+  setPos(current.id,audio.duration,audio.duration);
   if(Sleep.atEnd()){audio.pause();seekTo(0);Sleep.fire();return}
-  const i=queue.indexOf(current);
-  if(queue[i+1])step(1);else{audio.pause();seekTo(0)}     // letzte Folge: einfach anhalten
+  const n=nextTrack();
+  if(!n){audio.pause();seekTo(0);return}         // letzte Folge der CD: anhalten
+  if(!readyURL(n.id))audio.pause();              // nächste Folge noch nicht geladen: lieber still als Wiederholung
+  step(1);
 }
-audio.addEventListener('seeking',()=>{
-  const d=audio.duration;
-  if(!selfSeek&&d&&lastT>d-3&&audio.currentTime<1.5){lastT=0;trackEnded()}
-});
+// 1) Normalfall: kurz vor dem Ende schon umschalten (Folge läuft noch, iOS-Audio bleibt offen)
+// 2) Rückfall: Zurückspringen auf den Anfang erkennen (seeking oder timeupdate, was zuerst kommt)
+function checkEnd(){
+  const d=audio.duration,t=audio.currentTime;
+  if(!current||!d||!isFinite(d)||audio.paused)return;
+  if(selfSeek()&&audio.seeking)return;
+  if(endedFor!==current.id){
+    if(d-t<0.35&&readyURL((nextTrack()||{}).id)){trackEnded();return}
+    if(!selfSeek()&&lastT>d*0.5&&t<lastT-2&&t<5){trackEnded();return}
+  }
+  lastT=t;
+}
+audio.addEventListener('timeupdate',checkEnd);
+audio.addEventListener('seeking',checkEnd);
+audio.addEventListener('seeked',()=>{if(selfSeek()){selfSeekUntil=0;lastT=audio.currentTime}});
 audio.onended=()=>trackEnded();   // falls loop doch nicht greift
 $('seek').oninput=()=>{seeking=true;$('tCur').textContent=fmt($('seek').value/100*audio.duration)};
 $('seek').onchange=()=>{seekTo(Math.min($('seek').value/100*audio.duration,audio.duration-0.5));seeking=false};
@@ -351,3 +368,7 @@ async function checkUpdate(){
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 checkUpdate();
+
+// Höhe der unteren Leiste (inkl. Home-Indikator) messen, damit der Mini-Player frei darüber schwebt
+function measureTabs(){const t=$('tabs');if(t&&!t.hidden)document.documentElement.style.setProperty('--tabs-h',t.offsetHeight+'px')}
+addEventListener('resize',measureTabs);if(window.ResizeObserver)new ResizeObserver(measureTabs).observe($('tabs'));
